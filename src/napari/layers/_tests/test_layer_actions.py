@@ -25,9 +25,29 @@ from napari.layers._layer_actions import (
     _toggle_lock,
     _toggle_visibility,
 )
+from napari.layers._source import layer_source
 from napari.utils.transforms import Affine
 
 REG = pint.get_application_registry()
+
+
+@pytest.mark.parametrize(
+    'action', [_duplicate_layer, _split_stack, _split_rgb]
+)
+def test_layer_action_preserves_source(action):
+    rgb = action is _split_rgb
+    with layer_source(
+        path='image.tif', reader_plugin='reader', sample=('plugin', 'sample')
+    ):
+        image = Image(np.zeros((8, 8, 3)), rgb=rgb)
+    layers = LayerList([image])
+    layers.selection.active = image
+    action(layers)
+
+    for layer in layers:
+        assert layer.source.path == image.source.path
+        assert layer.source.reader_plugin == image.source.reader_plugin
+        assert layer.source.sample == image.source.sample
 
 
 def test_split_stack():

@@ -31,7 +31,8 @@ def _duplicate_layer(ll: LayerList, *, name: str = '') -> None:
     for lay in list(ll.selection):
         data, state, type_str = lay.as_layer_data_tuple()
         state['name'] = f'{lay.name} copy'
-        with layer_source(parent=lay):
+        source = lay.source.model_dump(exclude={'parent'}, exclude_none=True)
+        with layer_source(parent=lay, **source):
             new = Layer.create(deepcopy(data), state, type_str)
         ll.insert(ll.index(lay) + 1, new)
 
@@ -40,15 +41,14 @@ def _split_stack(ll: LayerList, axis: int = 0) -> None:
     layer = ll.selection.active
     if not isinstance(layer, Image):
         return
-    if layer.rgb:
-        # determine if image is rgb (3 channel) or rbga (4 channel)
-        with_alpha = False
-        if layer.data.shape[-1] == 4:
-            # set with_alpha option true for rgba image
-            with_alpha = True
-        images = stack_utils.split_rgb(layer, with_alpha=with_alpha)
-    else:
-        images = stack_utils.stack_to_images(layer, axis)
+    source = layer.source.model_dump(exclude={'parent'}, exclude_none=True)
+    with layer_source(**source):
+        if layer.rgb:
+            images = stack_utils.split_rgb(
+                layer, with_alpha=layer.data.shape[-1] == 4
+            )
+        else:
+            images = stack_utils.stack_to_images(layer, axis)
     ll.remove(layer)
     ll.extend(images)
     ll.selection = set(images)
